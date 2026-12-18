@@ -16,52 +16,52 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
     :root {
-      --bg: #f4f6fb;
+      --bg: #fbf6f0;
       --sf: #ffffff;
-      --tx: #1b2233;
-      --mu: #667085;
-      --bd: #dde2ec;
-      --ac: #1f3864;
-      --pr: #1f3864;
+      --tx: #231410;
+      --mu: #6d554d;
+      --bd: #e8d5c8;
+      --ac: #6E160B;
+      --pr: #9E250B;
       --ok: #1d7a46;
       --wn: #b54708;
       --er: #b42318;
-      --bl: #175cd3;
-      --sf2: #f8fafc;
+      --bl: #F03D08;
+      --sf2: #fff8f1;
       color-scheme: light;
       padding-top: env(safe-area-inset-top, 0px);
       padding-bottom: env(safe-area-inset-bottom, 0px);
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg: #0e1320;
-        --sf: #182033;
-        --tx: #e8ecf5;
-        --mu: #98a2b3;
-        --bd: #2b3650;
-        --ac: #7aa2f7;
-        --pr: #7aa2f7;
+        --bg: #180d0a;
+        --sf: #241410;
+        --tx: #fbeee6;
+        --mu: #cbb2a6;
+        --bd: #4c2a21;
+        --ac: #f38b6b;
+        --pr: #f38b6b;
         --ok: #4ade80;
         --wn: #fbbf24;
         --er: #f87171;
-        --bl: #7aa2f7;
-        --sf2: #1e293b;
+        --bl: #fb923c;
+        --sf2: #2f1a15;
         color-scheme: dark;
       }
     }
     :root[data-theme="dark"] {
-      --bg: #0e1320;
-      --sf: #182033;
-      --tx: #e8ecf5;
-      --mu: #98a2b3;
-      --bd: #2b3650;
-      --ac: #7aa2f7;
-      --pr: #7aa2f7;
+      --bg: #180d0a;
+      --sf: #241410;
+      --tx: #fbeee6;
+      --mu: #cbb2a6;
+      --bd: #4c2a21;
+      --ac: #f38b6b;
+      --pr: #f38b6b;
       --ok: #4ade80;
       --wn: #fbbf24;
       --er: #f87171;
-      --bl: #7aa2f7;
-      --sf2: #1e293b;
+      --bl: #fb923c;
+      --sf2: #2f1a15;
       color-scheme: dark;
     }
     html { scroll-padding-top: env(safe-area-inset-top, 0px); }
@@ -77,6 +77,7 @@
     /* Sticky Header matching Site Principal */
     header.top-hdr {
       background: var(--sf);
+      border-top: 3px solid #9E250B;
       border-bottom: 1px solid var(--bd);
       padding: 10px 16px;
       position: sticky;
@@ -141,15 +142,15 @@
     }
     nav.cantina-nav button:hover { background: var(--sf2); }
     nav.cantina-nav button.on {
-      background: #c6f1d0;
-      color: #0f3d1c;
-      border-color: #2e9e4f;
+      background: #fbe6d4;
+      color: #6E160B;
+      border-color: #9E250B;
       font-weight: 700;
     }
     :root[data-theme="dark"] nav.cantina-nav button.on {
-      background: rgba(74, 222, 128, 0.22);
-      color: #86efac;
-      border-color: #4ade80;
+      background: rgba(243, 139, 107, 0.22);
+      color: #fbd3c5;
+      border-color: #f38b6b;
     }
 
     main.container {
@@ -160,9 +161,9 @@
 
     /* Banner Tema & Sync Bar */
     .banner-tema {
-      background: linear-gradient(135deg, rgba(31,56,100,.07), rgba(29,122,70,.08));
+      background: linear-gradient(135deg, rgba(110,22,11,.08), rgba(240,61,8,.08));
       border: 1px solid var(--bd);
-      border-left: 4px solid var(--ok);
+      border-left: 4px solid #9E250B;
       border-radius: 12px;
       padding: 12px 14px;
       margin-bottom: 12px;
@@ -233,10 +234,10 @@
       background: var(--ac);
       color: #fff;
       border-color: var(--ac);
-      box-shadow: 0 2px 6px rgba(31, 56, 100, 0.18);
+      box-shadow: 0 2px 6px rgba(110, 22, 11, 0.22);
     }
     :root[data-theme="dark"] .prepago-pill.ativo {
-      color: #0e1320;
+      color: #180d0a;
     }
     .prepago-outro-wrap {
       display: flex;
@@ -316,7 +317,7 @@
       margin: 0;
     }
     input:focus, select:focus {
-      outline: 2px solid rgba(31, 56, 100, 0.25);
+      outline: 2px solid rgba(158, 37, 11, 0.25);
       border-color: var(--ac);
     }
     button {
@@ -333,21 +334,22 @@
     button:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .btn-primario, button[type="submit"] {
-      background: linear-gradient(180deg, #27467d, var(--ac));
+      background: linear-gradient(180deg, #9E250B, #6E160B);
       color: #fff;
-      border: 1px solid var(--ac);
+      border: 1px solid #6E160B;
       padding: 9px 16px;
       font-weight: 700;
       border-radius: 9px;
-      box-shadow: 0 2px 6px rgba(31, 56, 100, 0.18);
+      box-shadow: 0 2px 6px rgba(110, 22, 11, 0.24);
     }
     .btn-primario:hover, button[type="submit"]:hover {
       filter: brightness(1.07);
-      box-shadow: 0 4px 10px rgba(31, 56, 100, 0.24);
+      box-shadow: 0 4px 10px rgba(110, 22, 11, 0.30);
     }
     :root[data-theme="dark"] .btn-primario, :root[data-theme="dark"] button[type="submit"] {
       background: var(--ac);
-      color: #0e1320;
+      color: #180d0a;
+      border-color: var(--ac);
     }
     .btn-sucesso {
       background: linear-gradient(180deg, #229152, var(--ok)) !important;
@@ -486,11 +488,11 @@
     }
     .item-cardapio.selecionado {
       border-color: var(--ac);
-      background: rgba(31, 56, 100, 0.08);
-      box-shadow: 0 2px 6px rgba(31, 56, 100, 0.12);
+      background: rgba(158, 37, 11, 0.08);
+      box-shadow: 0 2px 6px rgba(110, 22, 11, 0.14);
     }
     :root[data-theme="dark"] .item-cardapio.selecionado {
-      background: rgba(122, 162, 247, 0.14);
+      background: rgba(243, 139, 107, 0.16);
     }
     .item-check {
       display: flex;
@@ -521,14 +523,14 @@
       font-size: 13px;
       font-weight: 700;
       color: var(--ac);
-      background: rgba(31, 56, 100, 0.08);
+      background: rgba(158, 37, 11, 0.10);
       padding: 2px 8px;
       border-radius: 999px;
       white-space: nowrap;
       flex-shrink: 0;
     }
     :root[data-theme="dark"] .item-preco {
-      background: rgba(122, 162, 247, 0.16);
+      background: rgba(243, 139, 107, 0.18);
     }
     .item-controls {
       display: flex;
@@ -1116,7 +1118,7 @@
   <div id="c2PubRoot" hidden></div>
   </main>
   <footer class="app-footer">
-    <div><b>Cantina do Retiro — IBCT 2027</b> · Versão: <b>v1 (2.0)</b> (18/12/2026 · <code>cantina2-retiro-pwa-v1-2026-12-18</code>) · <button type="button" id="btnLimparCache" class="btn-mini">🧹 Limpar Cache Local</button></div>
+    <div><b>Cantina do Retiro — IBCT 2027</b> · Versão: <b>v2 (2.0 · IDV CRÊ SER)</b> (18/12/2026 · <code>cantina2-retiro-pwa-v2-2026-12-18</code>) · <button type="button" id="btnLimparCache" class="btn-mini">🧹 Limpar Cache Local</button></div>
     <div><b>URL:</b> <a href="https://cantina-retiro.ibct.org.br/" target="_blank" rel="noopener" style="color:var(--ac);font-weight:600">https://cantina-retiro.ibct.org.br/</a></div>
     <div class="eco-links" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:4px;width:100%"><b>🔗 Sistemas IBCT:</b> <a href="https://retiro2027.ibct.org.br/" target="_blank" rel="noopener">Inscrições (retiro2027)</a><span aria-hidden="true">·</span><a href="https://retiro.ibct.org.br/" target="_blank" rel="noopener">Painel Admin (retiro)</a><span aria-hidden="true">·</span><a href="https://cantina-retiro.ibct.org.br/" target="_blank" rel="noopener">Cantina PWA</a><span aria-hidden="true">·</span><a href="https://financeiro-retiro.ibct.org.br/" target="_blank" rel="noopener">Hub Financeiro</a><span aria-hidden="true">·</span><a href="https://kb-nucom-retiro.ibct.org.br/" target="_blank" rel="noopener">Kanban NUCOM</a></div>
   </footer>
