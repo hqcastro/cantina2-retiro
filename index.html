@@ -1118,7 +1118,7 @@
   <div id="c2PubRoot" hidden></div>
   </main>
   <footer class="app-footer">
-    <div><b>Cantina do Retiro — IBCT 2027</b> · Versão: <b>v2 (2.0 · IDV CRÊ SER)</b> (18/12/2026 · <code>cantina2-retiro-pwa-v2-2026-12-18</code>) · <button type="button" id="btnLimparCache" class="btn-mini">🧹 Limpar Cache Local</button></div>
+    <div><b>Cantina do Retiro — IBCT 2027</b> · Versão: <b>v3 (2.0 · IDV CRÊ SER)</b> (18/12/2026 · <code>cantina2-retiro-pwa-v3-2026-12-18</code>) · <button type="button" id="btnLimparCache" class="btn-mini">🧹 Limpar Cache Local</button></div>
     <div><b>URL:</b> <a href="https://cantina-retiro.ibct.org.br/" target="_blank" rel="noopener" style="color:var(--ac);font-weight:600">https://cantina-retiro.ibct.org.br/</a></div>
     <div class="eco-links" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:4px;width:100%"><b>🔗 Sistemas IBCT:</b> <a href="https://retiro2027.ibct.org.br/" target="_blank" rel="noopener">Inscrições (retiro2027)</a><span aria-hidden="true">·</span><a href="https://retiro.ibct.org.br/" target="_blank" rel="noopener">Painel Admin (retiro)</a><span aria-hidden="true">·</span><a href="https://cantina-retiro.ibct.org.br/" target="_blank" rel="noopener">Cantina PWA</a><span aria-hidden="true">·</span><a href="https://financeiro-retiro.ibct.org.br/" target="_blank" rel="noopener">Hub Financeiro</a><span aria-hidden="true">·</span><a href="https://kb-nucom-retiro.ibct.org.br/" target="_blank" rel="noopener">Kanban NUCOM</a></div>
   </footer>
@@ -1544,351 +1544,7 @@
           estado.pedidos = Object.values(pedsMap).sort((a, b) => (a.ts || 0) - (b.ts || 0));
           salvar();
       
-    // === CANTINA 2.0: Fila de Preparo, Comandas, Som/Vibração & Vitrine Pública (#cardapio) ===
-    const C2_WATCH_KEY = "cantina2_meus_avisos_v1";
-    const C2_SEEN_KEY = "cantina2_vistos_v1";
-    const c2PubCart = {};
-
-    function isModoVitrineHash() {
-      const h = (location.hash || "").toLowerCase();
-      return h === "#cardapio" || h === "#pedidos" || h === "#publico" || h === "#cantina2";
-    }
-
-    function proximoNumeroComanda() {
-      let maxN = 0;
-      (estado.pedidos || []).forEach(p => {
-        const n = parseInt(p.numero, 10);
-        if (!isNaN(n) && n > maxN) maxN = n;
-      });
-      return String(maxN + 1).padStart(3, "0");
-    }
-
-    function criarComandaPreparo(opts) {
-      const numero = proximoNumeroComanda();
-      const ped = {
-        id: novoId("PED"),
-        numero,
-        nome: opts.nome || "Participante",
-        contaNome: opts.contaNome || "",
-        contaId: opts.contaId || "",
-        pessoaId: opts.pessoaId || "",
-        whatsapp: opts.whatsapp || "",
-        itens: Array.isArray(opts.itens) ? opts.itens : [],
-        total: Number(opts.total || 0),
-        origem: opts.origem || "caixa",
-        status: opts.status || "preparo", // pre_pedido | preparo | pronto | entregue
-        ts: Date.now(),
-        prontoTs: 0,
-        operador: operadorAtual || "Equipe"
-      };
-      estado.pedidos.push(ped);
-      syncPedido(ped);
-      return ped;
-    }
-
-    function tocarAlertaSonoroC2() {
-      try {
-        if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 350]);
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        const ctx = new AC();
-        [880, 1174.66, 1318.5].forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.value = freq;
-          gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.14);
-          gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + idx * 0.14 + 0.03);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.25);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(ctx.currentTime + idx * 0.14);
-          osc.stop(ctx.currentTime + idx * 0.14 + 0.26);
-        });
-      } catch (_) {}
-    }
-
-    function getMeusAvisosC2() {
-      try { return JSON.parse(localStorage.getItem(C2_WATCH_KEY) || '{"ativo":false,"filtro":""}'); }
-      catch (_) { return { ativo: false, filtro: "" }; }
-    }
-
-    function setMeusAvisosC2(obj) {
-      localStorage.setItem(C2_WATCH_KEY, JSON.stringify(obj));
-    }
-
-    function notificarComandaProntaPublica(ped) {
-      if (!document.body.classList.contains("c2-pub-mode")) return;
-      const cfg = getMeusAvisosC2();
-      if (!cfg.ativo) return;
-      const f = String(cfg.filtro || "").trim().toLowerCase();
-      if (f) {
-        const hit = String(ped.numero || "").toLowerCase().includes(f) ||
-                    String(ped.nome || "").toLowerCase().includes(f);
-        if (!hit) return;
-      }
-      tocarAlertaSonoroC2();
-    }
-
-    window.mudarStatusComanda = function(pedId, novoStatus) {
-      const ped = (estado.pedidos || []).find(p => p.id === pedId);
-      if (!ped) return;
-      ped.status = novoStatus;
-      if (novoStatus === "pronto") ped.prontoTs = Date.now();
-      ped.operador = operadorAtual || ped.operador || "Equipe";
-      syncPedido(ped);
-      salvar();
-      atualizarTela();
-    };
-
-    window.chamarComandaWhatsApp = function(pedId) {
-      const ped = (estado.pedidos || []).find(p => p.id === pedId);
-      if (!ped) return;
-      let tel = normalizarWhatsApp(ped.whatsapp);
-      if (!tel && ped.pessoaId) {
-        const ps = estado.pessoas.find(x => x.id === ped.pessoaId);
-        if (ps) tel = normalizarWhatsApp(ps.whatsapp);
-      }
-      if (!tel && ped.contaId) {
-        const ct = estado.contas.find(x => x.id === ped.contaId);
-        if (ct) tel = normalizarWhatsApp(ct.whatsapp);
-      }
-      if (!tel) {
-        const inf = prompt(`Informe o WhatsApp (DDD + número) de ${ped.nome} para avisar sobre a Comanda #${ped.numero}:`);
-        if (!inf) return;
-        tel = normalizarWhatsApp(inf);
-        if (!tel || tel.length < 12) return alert("Número inválido.");
-        ped.whatsapp = inf.trim();
-        syncPedido(ped);
-        salvar();
-      }
-      const itensTxt = (ped.itens || []).join(", ");
-      const msg = [
-        `🍔 *CANTINA CRÊ SER 2027 (IBCT)*`,
-        `Olá, *${ped.nome}*!`,
-        `Sua comanda *#${ped.numero}* (${itensTxt}) já está *PRONTA para retirada* no balcão! ✅`
-      ].join("\n");
-      window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, "_blank");
-    };
-
-    window.alternarPausaProdutoC2 = function(prodId) {
-      const pr = (estado.produtos || []).find(p => p.id === prodId);
-      if (!pr) return;
-      pr.pausado = !pr.pausado;
-      syncProdutos();
-      salvar();
-      atualizarTela();
-    };
-
-    function renderPreparo() {
-      const peds = (estado.pedidos || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      const ativos = peds.filter(p => p.status !== "entregue");
-      const badge = document.getElementById("c2BadgeNav");
-      if (badge) {
-        badge.textContent = String(ativos.length);
-        badge.hidden = ativos.length === 0;
-      }
-      const box = document.getElementById("c2PreparoLista");
-      if (!box) return;
-
-      const pre = peds.filter(p => p.status === "pre_pedido");
-      const prep = peds.filter(p => p.status === "preparo");
-      const prontos = peds.filter(p => p.status === "pronto");
-      const ent = peds.filter(p => p.status === "entregue").slice(0, 15);
-
-      const cardHtml = (p) => {
-        const cls = p.status === "pronto" ? "st-pronto" : p.status === "preparo" ? "st-prep" : p.status === "pre_pedido" ? "st-pre" : "";
-        const pill = p.status === "pronto" ? '<span class="c2-pill ok">✅ Pronto p/ retirar</span>'
-          : p.status === "preparo" ? '<span class="c2-pill wn">🔥 Em preparo</span>'
-          : p.status === "pre_pedido" ? '<span class="c2-pill bl">📲 Pré-pedido (Vitrine)</span>'
-          : '<span class="c2-pill mu">🤝 Entregue</span>';
-        const hora = new Date(p.ts || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-        return `
-          <div class="c2-card ${cls}">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span class="c2-num">#${p.numero}</span>
-              ${pill}
-            </div>
-            <div>
-              <strong style="font-size:15px;">${p.nome}</strong>
-              <div class="pequeno">${p.contaNome ? p.contaNome + " · " : ""}${hora} · ${moeda(p.total)}</div>
-            </div>
-            <div style="font-size:13px;background:var(--sf2);padding:8px;border-radius:8px;border:1px solid var(--bd);">
-              ${(p.itens || []).map(it => `<div>• ${it}</div>`).join("")}
-            </div>
-            <div class="linha" style="gap:6px;flex-wrap:wrap;margin-top:auto;">
-              ${p.status === "pre_pedido" ? `<button type="button" class="btn-primario btn-mini" onclick="mudarStatusComanda('${p.id}','preparo')">🔥 Confirmar &amp; Preparar</button>` : ""}
-              ${p.status === "preparo" ? `<button type="button" class="btn-sucesso btn-mini" onclick="mudarStatusComanda('${p.id}','pronto')">✅ Pronto p/ Retirar</button>` : ""}
-              ${p.status === "pronto" ? `<button type="button" class="btn-primario btn-mini" onclick="chamarComandaWhatsApp('${p.id}')">📣 Chamar WhatsApp</button><button type="button" class="btn-sec btn-mini" onclick="mudarStatusComanda('${p.id}','entregue')">🤝 Entregue</button>` : ""}
-              ${p.status !== "entregue" ? `<button type="button" class="btn-mini" onclick="mudarStatusComanda('${p.id}','entregue')">Concluir</button>` : ""}
-            </div>
-          </div>`;
-      };
-
-      if (peds.length === 0) {
-        box.innerHTML = `<div class="pequeno" style="padding:16px;text-align:center;border:1px dashed var(--bd);border-radius:10px;">Nenhuma comanda na fila de preparo ainda. Ao lançar na aba <b>Comanda</b> com a opção <b>🍳 Gerar Comanda p/ Preparo</b> marcada, ela aparecerá aqui.</div>`;
-        return;
-      }
-
-      box.innerHTML = `
-        ${prontos.length ? `<h3 style="margin:10px 0 4px;color:#15803d;">✅ Prontos para Retirar (${prontos.length})</h3><div class="c2-grid">${prontos.map(cardHtml).join("")}</div>` : ""}
-        ${prep.length ? `<h3 style="margin:14px 0 4px;color:#b45309;">🔥 Em Preparo (${prep.length})</h3><div class="c2-grid">${prep.map(cardHtml).join("")}</div>` : ""}
-        ${pre.length ? `<h3 style="margin:14px 0 4px;color:#1d4ed8;">📲 Pré-Pedidos do Celular (${pre.length})</h3><div class="c2-grid">${pre.map(cardHtml).join("")}</div>` : ""}
-        ${ent.length ? `<details style="margin-top:16px;"><summary style="cursor:pointer;font-weight:700;font-size:13px;">🤝 Últimos Entregues (${ent.length})</summary><div class="c2-grid">${ent.map(cardHtml).join("")}</div></details>` : ""}
-      `;
-    }
-
-    document.getElementById("btnLimparEntreguesC2")?.addEventListener("click", () => {
-      const qtd = (estado.pedidos || []).filter(p => p.status === "entregue").length;
-      if (!qtd) return alert("Não há comandas entregues para limpar da tela.");
-      if (!confirm(`Ocultar/limpar ${qtd} comanda(s) já entregue(s) da fila? (O histórico financeiro permanece intacto.)`)) return;
-      estado.pedidos = estado.pedidos.filter(p => p.status !== "entregue");
-      salvar();
-      renderPreparo();
-    });
-
-    // === VITRINE PÚBLICA (#cardapio) ===
-    window.abrirVitrinePublica = function(silencioso = false) {
-      document.body.classList.add("c2-pub-mode");
-      const root = document.getElementById("c2PubRoot");
-      if (root) root.hidden = false;
-      if (!silencioso && !isModoVitrineHash()) {
-        try { history.replaceState(null, "", "#cardapio"); } catch (_) { location.hash = "#cardapio"; }
-      }
-      renderVitrinePublica();
-    };
-
-    window.sairVitrineParaEquipe = function() {
-      document.body.classList.remove("c2-pub-mode");
-      const root = document.getElementById("c2PubRoot");
-      if (root) root.hidden = true;
-      try { history.replaceState(null, "", "#"); } catch (_) { location.hash = ""; }
-      if (!operadorAtual) solicitarAutenticacao(false);
-    };
-
-    window.c2PubQtd = function(id, delta) {
-      c2PubCart[id] = Math.max(0, (c2PubCart[id] || 0) + delta);
-      renderVitrinePublica();
-    };
-
-    window.c2EnviarPrePedido = function() {
-      const nome = (document.getElementById("c2PubNome")?.value || "").trim();
-      const whats = (document.getElementById("c2PubWhats")?.value || "").trim();
-      if (!nome) return alert("Informe seu nome para identificar a comanda.");
-      const escolhidos = (estado.produtos || []).filter(pr => !pr.pausado && (c2PubCart[pr.id] || 0) > 0);
-      if (!escolhidos.length) return alert("Escolha pelo menos 1 item do cardápio.");
-      const itens = escolhidos.map(pr => `${c2PubCart[pr.id]}x ${pr.nome}`);
-      const total = escolhidos.reduce((s, pr) => s + pr.preco * (c2PubCart[pr.id] || 0), 0);
-      const ped = criarComandaPreparo({
-        nome,
-        whatsapp: whats,
-        itens,
-        total,
-        origem: "vitrine",
-        status: "pre_pedido"
-      });
-      Object.keys(c2PubCart).forEach(k => delete c2PubCart[k]);
-      setMeusAvisosC2({ ativo: true, filtro: ped.numero });
-      salvar();
-      renderVitrinePublica();
-      tocarAlertaSonoroC2();
-      alert(`📲 Pré-Pedido #${ped.numero} enviado!\n\nPasse no caixa da Cantina para confirmar na sua pulseira ou PIX (,98). Seu celular avisará quando estiver pronto!`);
-    };
-
-    function renderVitrinePublica() {
-      if (!document.body.classList.contains("c2-pub-mode")) return;
-      const root = document.getElementById("c2PubRoot");
-      if (!root) return;
-
-      const prontos = (estado.pedidos || []).filter(p => p.status === "pronto");
-      const preparo = (estado.pedidos || []).filter(p => p.status === "preparo");
-      const meus = getMeusAvisosC2();
-      const totalCart = (estado.produtos || []).reduce((s, pr) => s + (!pr.pausado ? pr.preco * (c2PubCart[pr.id] || 0) : 0), 0);
-      const qtdCart = (estado.produtos || []).reduce((s, pr) => s + (!pr.pausado ? (c2PubCart[pr.id] || 0) : 0), 0);
-
-      root.innerHTML = `
-        <div class="c2-pub-wrap">
-          <div class="c2-lemon-hdr">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
-              <div>
-                <h2>🍔 Cantina CRÊ SER 2027 · IBCT</h2>
-                <div style="font-size:13px;opacity:.92;">Sítio Quinca Donna · 06 a 09/02/2027</div>
-              </div>
-              <button type="button" onclick="sairVitrineParaEquipe()" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);padding:6px 10px;border-radius:8px;font-size:12px;cursor:pointer;">🔐 Acesso Equipe</button>
-            </div>
-            <div style="margin-top:10px;font-size:12.5px;background:rgba(0,0,0,.18);padding:8px 10px;border-radius:10px;">
-              🕒 <b>Funcionamento:</b> Aberta a partir do almoço · Suspensa durante os cultos · Reabre após o culto até o toque de silêncio.
-            </div>
-          </div>
-
-          <div class="c2-live-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-              <strong style="font-size:15px;color:#15803d;">📣 Painel Ao Vivo — Retirada no Balcão</strong>
-              <span class="c2-pill ok">${prontos.length} pronto(s) · ${preparo.length} em preparo</span>
-            </div>
-            ${prontos.length ? prontos.map(p => `
-              <div style="padding:8px 10px;border-radius:10px;background:#fff;border:1.5px solid #16a34a;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <div><span class="c2-num" style="background:#16a34a;">#${p.numero}</span> <strong style="margin-left:6px;">${p.nome}</strong></div>
-                <span style="font-size:12px;font-weight:700;color:#15803d;">✅ PRONTO!</span>
-              </div>`).join("") : `<div class="pequeno">Nenhum pedido aguardando retirada no momento.</div>`}
-            <div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(22,163,74,.35);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-              <input id="c2WatchInp" placeholder="Seu nº de comanda ou nome" value="${meus.filtro || ""}" style="flex:1;min-width:160px;padding:7px 10px;border-radius:8px;border:1px solid var(--bd);">
-              <button type="button" class="btn-sucesso btn-mini" id="btnToggleWatchC2">${meus.ativo ? "🔔 Alerta Ativo (Som)" : "🔕 Ativar Aviso no Celular"}</button>
-            </div>
-            <div class="pequeno" style="margin-top:4px;">Mantenha esta tela aberta para ouvir o bipe e sentir a vibração quando sua comanda ficar pronta.</div>
-          </div>
-
-          <div class="c2-card" style="margin-bottom:14px;">
-            <h3 style="margin:0 0 6px;">📋 Cardápio Ao Vivo &amp; Pré-Pedido</h3>
-            <div>
-              ${(estado.produtos || []).map(pr => {
-                const q = c2PubCart[pr.id] || 0;
-                return `
-                  <div class="c2-menu-row ${pr.pausado ? "pausado" : ""}">
-                    <div>
-                      <div style="font-weight:700;font-size:14px;">${pr.nome}</div>
-                      <div style="font-size:13px;font-weight:800;color:var(--ac);">${moeda(pr.preco)} ${pr.pausado ? '<span class="c2-pill mu">Esgotado</span>' : ""}</div>
-                    </div>
-                    ${pr.pausado ? "" : `
-                      <div style="display:flex;align-items:center;gap:6px;">
-                        <button type="button" class="btn-sec btn-mini" onclick="c2PubQtd('${pr.id}',-1)">−</button>
-                        <strong style="min-width:20px;text-align:center;">${q}</strong>
-                        <button type="button" class="btn-primario btn-mini" onclick="c2PubQtd('${pr.id}',1)">+</button>
-                      </div>`}
-                  </div>`;
-              }).join("")}
-            </div>
-            ${qtdCart > 0 ? `
-              <div style="margin-top:10px;padding:12px;border-radius:12px;background:var(--sf2);border:1.5px solid var(--ac);display:flex;flex-direction:column;gap:8px;">
-                <div><strong>Seu Pré-Pedido (${qtdCart} item/ns):</strong> <span style="color:var(--ac);font-weight:800;">${moeda(totalCart)}</span></div>
-                <input id="c2PubNome" placeholder="Seu nome completo *" value="${meus.filtro || ""}">
-                <input id="c2PubWhats" type="tel" inputmode="numeric" placeholder="Seu WhatsApp (opcional, para chamar)">
-                <button type="button" class="btn-primario" onclick="c2EnviarPrePedido()">📲 Enviar Pré-Pedido para a Cantina</button>
-              </div>` : ""}
-          </div>
-
-          <div class="c2-card">
-            <h3 style="margin:0 0 6px;">💳 Como Funciona &amp; PIX da Cantina</h3>
-            <div class="pequeno" style="line-height:1.55;">
-              • <b>Consumo na Pulseira:</b> informe seu nome ou aproxime o QR Code da pulseira no caixa.<br>
-              • <b>Pré-pago (Famílias/Crianças):</b> os pais podem deixar crédito antecipado para controlar o limite dos filhos.<br>
-              • <b>PIX PagSeguro:</b> chave celular <b>(61) 99286-9501</b> sempre com final <b>+R$ 0,98</b> para identificação automática no extrato.
-            </div>
-          </div>
-        </div>
-      `;
-
-      document.getElementById("btnToggleWatchC2")?.addEventListener("click", () => {
-        const inp = document.getElementById("c2WatchInp")?.value.trim() || "";
-        const cur = getMeusAvisosC2();
-        const novo = { ativo: !cur.ativo, filtro: inp };
-        setMeusAvisosC2(novo);
-        if (novo.ativo) tocarAlertaSonoroC2();
-        renderVitrinePublica();
-      });
-    }
-
-    atualizarTela();
+          atualizarTela();
         }
 
         if (!temProdsRemoto) {
@@ -3000,6 +2656,350 @@
       carregarDoSupabase();
     });
     window.addEventListener("offline", () => atualizarStatusSync());
+
+    // === CANTINA 2.0: Fila de Preparo, Comandas, Som/Vibração & Vitrine Pública (#cardapio) ===
+    const C2_WATCH_KEY = "cantina2_meus_avisos_v1";
+    const C2_SEEN_KEY = "cantina2_vistos_v1";
+    const c2PubCart = {};
+
+    function isModoVitrineHash() {
+      const h = (location.hash || "").toLowerCase();
+      return h === "#cardapio" || h === "#pedidos" || h === "#publico" || h === "#cantina2";
+    }
+
+    function proximoNumeroComanda() {
+      let maxN = 0;
+      (estado.pedidos || []).forEach(p => {
+        const n = parseInt(p.numero, 10);
+        if (!isNaN(n) && n > maxN) maxN = n;
+      });
+      return String(maxN + 1).padStart(3, "0");
+    }
+
+    function criarComandaPreparo(opts) {
+      const numero = proximoNumeroComanda();
+      const ped = {
+        id: novoId("PED"),
+        numero,
+        nome: opts.nome || "Participante",
+        contaNome: opts.contaNome || "",
+        contaId: opts.contaId || "",
+        pessoaId: opts.pessoaId || "",
+        whatsapp: opts.whatsapp || "",
+        itens: Array.isArray(opts.itens) ? opts.itens : [],
+        total: Number(opts.total || 0),
+        origem: opts.origem || "caixa",
+        status: opts.status || "preparo", // pre_pedido | preparo | pronto | entregue
+        ts: Date.now(),
+        prontoTs: 0,
+        operador: operadorAtual || "Equipe"
+      };
+      estado.pedidos.push(ped);
+      syncPedido(ped);
+      return ped;
+    }
+
+    function tocarAlertaSonoroC2() {
+      try {
+        if (navigator.vibrate) navigator.vibrate([250, 120, 250, 120, 350]);
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ctx = new AC();
+        [880, 1174.66, 1318.5].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.14 + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.14);
+          osc.stop(ctx.currentTime + idx * 0.14 + 0.26);
+        });
+      } catch (_) {}
+    }
+
+    function getMeusAvisosC2() {
+      try { return JSON.parse(localStorage.getItem(C2_WATCH_KEY) || '{"ativo":false,"filtro":""}'); }
+      catch (_) { return { ativo: false, filtro: "" }; }
+    }
+
+    function setMeusAvisosC2(obj) {
+      localStorage.setItem(C2_WATCH_KEY, JSON.stringify(obj));
+    }
+
+    function notificarComandaProntaPublica(ped) {
+      if (!document.body.classList.contains("c2-pub-mode")) return;
+      const cfg = getMeusAvisosC2();
+      if (!cfg.ativo) return;
+      const f = String(cfg.filtro || "").trim().toLowerCase();
+      if (f) {
+        const hit = String(ped.numero || "").toLowerCase().includes(f) ||
+                    String(ped.nome || "").toLowerCase().includes(f);
+        if (!hit) return;
+      }
+      tocarAlertaSonoroC2();
+    }
+
+    window.mudarStatusComanda = function(pedId, novoStatus) {
+      const ped = (estado.pedidos || []).find(p => p.id === pedId);
+      if (!ped) return;
+      ped.status = novoStatus;
+      if (novoStatus === "pronto") ped.prontoTs = Date.now();
+      ped.operador = operadorAtual || ped.operador || "Equipe";
+      syncPedido(ped);
+      salvar();
+      atualizarTela();
+    };
+
+    window.chamarComandaWhatsApp = function(pedId) {
+      const ped = (estado.pedidos || []).find(p => p.id === pedId);
+      if (!ped) return;
+      let tel = normalizarWhatsApp(ped.whatsapp);
+      if (!tel && ped.pessoaId) {
+        const ps = estado.pessoas.find(x => x.id === ped.pessoaId);
+        if (ps) tel = normalizarWhatsApp(ps.whatsapp);
+      }
+      if (!tel && ped.contaId) {
+        const ct = estado.contas.find(x => x.id === ped.contaId);
+        if (ct) tel = normalizarWhatsApp(ct.whatsapp);
+      }
+      if (!tel) {
+        const inf = prompt(`Informe o WhatsApp (DDD + número) de ${ped.nome} para avisar sobre a Comanda #${ped.numero}:`);
+        if (!inf) return;
+        tel = normalizarWhatsApp(inf);
+        if (!tel || tel.length < 12) return alert("Número inválido.");
+        ped.whatsapp = inf.trim();
+        syncPedido(ped);
+        salvar();
+      }
+      const itensTxt = (ped.itens || []).join(", ");
+      const msg = [
+        `🍔 *CANTINA CRÊ SER 2027 (IBCT)*`,
+        `Olá, *${ped.nome}*!`,
+        `Sua comanda *#${ped.numero}* (${itensTxt}) já está *PRONTA para retirada* no balcão! ✅`
+      ].join("\n");
+      window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, "_blank");
+    };
+
+    window.alternarPausaProdutoC2 = function(prodId) {
+      const pr = (estado.produtos || []).find(p => p.id === prodId);
+      if (!pr) return;
+      pr.pausado = !pr.pausado;
+      syncProdutos();
+      salvar();
+      atualizarTela();
+    };
+
+    function renderPreparo() {
+      const peds = (estado.pedidos || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      const ativos = peds.filter(p => p.status !== "entregue");
+      const badge = document.getElementById("c2BadgeNav");
+      if (badge) {
+        badge.textContent = String(ativos.length);
+        badge.hidden = ativos.length === 0;
+      }
+      const box = document.getElementById("c2PreparoLista");
+      if (!box) return;
+
+      const pre = peds.filter(p => p.status === "pre_pedido");
+      const prep = peds.filter(p => p.status === "preparo");
+      const prontos = peds.filter(p => p.status === "pronto");
+      const ent = peds.filter(p => p.status === "entregue").slice(0, 15);
+
+      const cardHtml = (p) => {
+        const cls = p.status === "pronto" ? "st-pronto" : p.status === "preparo" ? "st-prep" : p.status === "pre_pedido" ? "st-pre" : "";
+        const pill = p.status === "pronto" ? '<span class="c2-pill ok">✅ Pronto p/ retirar</span>'
+          : p.status === "preparo" ? '<span class="c2-pill wn">🔥 Em preparo</span>'
+          : p.status === "pre_pedido" ? '<span class="c2-pill bl">📲 Pré-pedido (Vitrine)</span>'
+          : '<span class="c2-pill mu">🤝 Entregue</span>';
+        const hora = new Date(p.ts || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        return `
+          <div class="c2-card ${cls}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span class="c2-num">#${p.numero}</span>
+              ${pill}
+            </div>
+            <div>
+              <strong style="font-size:15px;">${p.nome}</strong>
+              <div class="pequeno">${p.contaNome ? p.contaNome + " · " : ""}${hora} · ${moeda(p.total)}</div>
+            </div>
+            <div style="font-size:13px;background:var(--sf2);padding:8px;border-radius:8px;border:1px solid var(--bd);">
+              ${(p.itens || []).map(it => `<div>• ${it}</div>`).join("")}
+            </div>
+            <div class="linha" style="gap:6px;flex-wrap:wrap;margin-top:auto;">
+              ${p.status === "pre_pedido" ? `<button type="button" class="btn-primario btn-mini" onclick="mudarStatusComanda('${p.id}','preparo')">🔥 Confirmar &amp; Preparar</button>` : ""}
+              ${p.status === "preparo" ? `<button type="button" class="btn-sucesso btn-mini" onclick="mudarStatusComanda('${p.id}','pronto')">✅ Pronto p/ Retirar</button>` : ""}
+              ${p.status === "pronto" ? `<button type="button" class="btn-primario btn-mini" onclick="chamarComandaWhatsApp('${p.id}')">📣 Chamar WhatsApp</button><button type="button" class="btn-sec btn-mini" onclick="mudarStatusComanda('${p.id}','entregue')">🤝 Entregue</button>` : ""}
+              ${p.status !== "entregue" ? `<button type="button" class="btn-mini" onclick="mudarStatusComanda('${p.id}','entregue')">Concluir</button>` : ""}
+            </div>
+          </div>`;
+      };
+
+      if (peds.length === 0) {
+        box.innerHTML = `<div class="pequeno" style="padding:16px;text-align:center;border:1px dashed var(--bd);border-radius:10px;">Nenhuma comanda na fila de preparo ainda. Ao lançar na aba <b>Comanda</b> com a opção <b>🍳 Gerar Comanda p/ Preparo</b> marcada, ela aparecerá aqui.</div>`;
+        return;
+      }
+
+      box.innerHTML = `
+        ${prontos.length ? `<h3 style="margin:10px 0 4px;color:#15803d;">✅ Prontos para Retirar (${prontos.length})</h3><div class="c2-grid">${prontos.map(cardHtml).join("")}</div>` : ""}
+        ${prep.length ? `<h3 style="margin:14px 0 4px;color:#b45309;">🔥 Em Preparo (${prep.length})</h3><div class="c2-grid">${prep.map(cardHtml).join("")}</div>` : ""}
+        ${pre.length ? `<h3 style="margin:14px 0 4px;color:#1d4ed8;">📲 Pré-Pedidos do Celular (${pre.length})</h3><div class="c2-grid">${pre.map(cardHtml).join("")}</div>` : ""}
+        ${ent.length ? `<details style="margin-top:16px;"><summary style="cursor:pointer;font-weight:700;font-size:13px;">🤝 Últimos Entregues (${ent.length})</summary><div class="c2-grid">${ent.map(cardHtml).join("")}</div></details>` : ""}
+      `;
+    }
+
+    document.getElementById("btnLimparEntreguesC2")?.addEventListener("click", () => {
+      const qtd = (estado.pedidos || []).filter(p => p.status === "entregue").length;
+      if (!qtd) return alert("Não há comandas entregues para limpar da tela.");
+      if (!confirm(`Ocultar/limpar ${qtd} comanda(s) já entregue(s) da fila? (O histórico financeiro permanece intacto.)`)) return;
+      estado.pedidos = estado.pedidos.filter(p => p.status !== "entregue");
+      salvar();
+      renderPreparo();
+    });
+
+    // === VITRINE PÚBLICA (#cardapio) ===
+    window.abrirVitrinePublica = function(silencioso = false) {
+      document.body.classList.add("c2-pub-mode");
+      const root = document.getElementById("c2PubRoot");
+      if (root) root.hidden = false;
+      if (!silencioso && !isModoVitrineHash()) {
+        try { history.replaceState(null, "", "#cardapio"); } catch (_) { location.hash = "#cardapio"; }
+      }
+      renderVitrinePublica();
+    };
+
+    window.sairVitrineParaEquipe = function() {
+      document.body.classList.remove("c2-pub-mode");
+      const root = document.getElementById("c2PubRoot");
+      if (root) root.hidden = true;
+      try { history.replaceState(null, "", "#"); } catch (_) { location.hash = ""; }
+      if (!operadorAtual) solicitarAutenticacao(false);
+    };
+
+    window.c2PubQtd = function(id, delta) {
+      c2PubCart[id] = Math.max(0, (c2PubCart[id] || 0) + delta);
+      renderVitrinePublica();
+    };
+
+    window.c2EnviarPrePedido = function() {
+      const nome = (document.getElementById("c2PubNome")?.value || "").trim();
+      const whats = (document.getElementById("c2PubWhats")?.value || "").trim();
+      if (!nome) return alert("Informe seu nome para identificar a comanda.");
+      const escolhidos = (estado.produtos || []).filter(pr => !pr.pausado && (c2PubCart[pr.id] || 0) > 0);
+      if (!escolhidos.length) return alert("Escolha pelo menos 1 item do cardápio.");
+      const itens = escolhidos.map(pr => `${c2PubCart[pr.id]}x ${pr.nome}`);
+      const total = escolhidos.reduce((s, pr) => s + pr.preco * (c2PubCart[pr.id] || 0), 0);
+      const ped = criarComandaPreparo({
+        nome,
+        whatsapp: whats,
+        itens,
+        total,
+        origem: "vitrine",
+        status: "pre_pedido"
+      });
+      Object.keys(c2PubCart).forEach(k => delete c2PubCart[k]);
+      setMeusAvisosC2({ ativo: true, filtro: ped.numero });
+      salvar();
+      renderVitrinePublica();
+      tocarAlertaSonoroC2();
+      alert(`📲 Pré-Pedido #${ped.numero} enviado!\n\nPasse no caixa da Cantina para confirmar na sua pulseira ou PIX (,98). Seu celular avisará quando estiver pronto!`);
+    };
+
+    function renderVitrinePublica() {
+      if (!document.body.classList.contains("c2-pub-mode")) return;
+      const root = document.getElementById("c2PubRoot");
+      if (!root) return;
+
+      const prontos = (estado.pedidos || []).filter(p => p.status === "pronto");
+      const preparo = (estado.pedidos || []).filter(p => p.status === "preparo");
+      const meus = getMeusAvisosC2();
+      const totalCart = (estado.produtos || []).reduce((s, pr) => s + (!pr.pausado ? pr.preco * (c2PubCart[pr.id] || 0) : 0), 0);
+      const qtdCart = (estado.produtos || []).reduce((s, pr) => s + (!pr.pausado ? (c2PubCart[pr.id] || 0) : 0), 0);
+
+      root.innerHTML = `
+        <div class="c2-pub-wrap">
+          <div class="c2-lemon-hdr">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+              <div>
+                <h2>🍔 Cantina CRÊ SER 2027 · IBCT</h2>
+                <div style="font-size:13px;opacity:.92;">Sítio Quinca Donna · 06 a 09/02/2027</div>
+              </div>
+              <button type="button" onclick="sairVitrineParaEquipe()" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);padding:6px 10px;border-radius:8px;font-size:12px;cursor:pointer;">🔐 Acesso Equipe</button>
+            </div>
+            <div style="margin-top:10px;font-size:12.5px;background:rgba(0,0,0,.18);padding:8px 10px;border-radius:10px;">
+              🕒 <b>Funcionamento:</b> Aberta a partir do almoço · Suspensa durante os cultos · Reabre após o culto até o toque de silêncio.
+            </div>
+          </div>
+
+          <div class="c2-live-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <strong style="font-size:15px;color:#15803d;">📣 Painel Ao Vivo — Retirada no Balcão</strong>
+              <span class="c2-pill ok">${prontos.length} pronto(s) · ${preparo.length} em preparo</span>
+            </div>
+            ${prontos.length ? prontos.map(p => `
+              <div style="padding:8px 10px;border-radius:10px;background:#fff;border:1.5px solid #16a34a;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div><span class="c2-num" style="background:#16a34a;">#${p.numero}</span> <strong style="margin-left:6px;">${p.nome}</strong></div>
+                <span style="font-size:12px;font-weight:700;color:#15803d;">✅ PRONTO!</span>
+              </div>`).join("") : `<div class="pequeno">Nenhum pedido aguardando retirada no momento.</div>`}
+            <div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(22,163,74,.35);display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <input id="c2WatchInp" placeholder="Seu nº de comanda ou nome" value="${meus.filtro || ""}" style="flex:1;min-width:160px;padding:7px 10px;border-radius:8px;border:1px solid var(--bd);">
+              <button type="button" class="btn-sucesso btn-mini" id="btnToggleWatchC2">${meus.ativo ? "🔔 Alerta Ativo (Som)" : "🔕 Ativar Aviso no Celular"}</button>
+            </div>
+            <div class="pequeno" style="margin-top:4px;">Mantenha esta tela aberta para ouvir o bipe e sentir a vibração quando sua comanda ficar pronta.</div>
+          </div>
+
+          <div class="c2-card" style="margin-bottom:14px;">
+            <h3 style="margin:0 0 6px;">📋 Cardápio Ao Vivo &amp; Pré-Pedido</h3>
+            <div>
+              ${(estado.produtos || []).map(pr => {
+                const q = c2PubCart[pr.id] || 0;
+                return `
+                  <div class="c2-menu-row ${pr.pausado ? "pausado" : ""}">
+                    <div>
+                      <div style="font-weight:700;font-size:14px;">${pr.nome}</div>
+                      <div style="font-size:13px;font-weight:800;color:var(--ac);">${moeda(pr.preco)} ${pr.pausado ? '<span class="c2-pill mu">Esgotado</span>' : ""}</div>
+                    </div>
+                    ${pr.pausado ? "" : `
+                      <div style="display:flex;align-items:center;gap:6px;">
+                        <button type="button" class="btn-sec btn-mini" onclick="c2PubQtd('${pr.id}',-1)">−</button>
+                        <strong style="min-width:20px;text-align:center;">${q}</strong>
+                        <button type="button" class="btn-primario btn-mini" onclick="c2PubQtd('${pr.id}',1)">+</button>
+                      </div>`}
+                  </div>`;
+              }).join("")}
+            </div>
+            ${qtdCart > 0 ? `
+              <div style="margin-top:10px;padding:12px;border-radius:12px;background:var(--sf2);border:1.5px solid var(--ac);display:flex;flex-direction:column;gap:8px;">
+                <div><strong>Seu Pré-Pedido (${qtdCart} item/ns):</strong> <span style="color:var(--ac);font-weight:800;">${moeda(totalCart)}</span></div>
+                <input id="c2PubNome" placeholder="Seu nome completo *" value="${meus.filtro || ""}">
+                <input id="c2PubWhats" type="tel" inputmode="numeric" placeholder="Seu WhatsApp (opcional, para chamar)">
+                <button type="button" class="btn-primario" onclick="c2EnviarPrePedido()">📲 Enviar Pré-Pedido para a Cantina</button>
+              </div>` : ""}
+          </div>
+
+          <div class="c2-card">
+            <h3 style="margin:0 0 6px;">💳 Como Funciona &amp; PIX da Cantina</h3>
+            <div class="pequeno" style="line-height:1.55;">
+              • <b>Consumo na Pulseira:</b> informe seu nome ou aproxime o QR Code da pulseira no caixa.<br>
+              • <b>Pré-pago (Famílias/Crianças):</b> os pais podem deixar crédito antecipado para controlar o limite dos filhos.<br>
+              • <b>PIX PagSeguro:</b> chave celular <b>(61) 99286-9501</b> sempre com final <b>+R$ 0,98</b> para identificação automática no extrato.
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("btnToggleWatchC2")?.addEventListener("click", () => {
+        const inp = document.getElementById("c2WatchInp")?.value.trim() || "";
+        const cur = getMeusAvisosC2();
+        const novo = { ativo: !cur.ativo, filtro: inp };
+        setMeusAvisosC2(novo);
+        if (novo.ativo) tocarAlertaSonoroC2();
+        renderVitrinePublica();
+      });
+    }
 
     atualizarTela();
     if (isModoVitrineHash()) {
