@@ -414,12 +414,15 @@
     }
     .btn-whats:hover { background: #15803d; }
     .btn-mini {
-      padding: 5px 10px;
-      font-size: 12px;
+      padding: 5px 10px !important;
+      font-size: 12px !important;
+      border-radius: 7px !important;
+      font-weight: 700;
+    }
+    .btn-mini:not(.btn-primario):not(.btn-sucesso):not(.btn-sec):not(.btn-dng):not(.btn-whats) {
       border: 1px solid var(--bd);
       background: var(--sf2);
-      border-radius: 6px;
-      font-weight: 600;
+      color: var(--tx);
     }
 
     /* Form grids */
@@ -1118,7 +1121,7 @@
   <div id="c2PubRoot" hidden></div>
   </main>
   <footer class="app-footer">
-    <div><b>Cantina do Retiro — IBCT 2027</b> · Versão: <b>v3 (2.0 · IDV CRÊ SER)</b> (18/12/2026 · <code>cantina2-retiro-pwa-v3-2026-12-18</code>) · <button type="button" id="btnLimparCache" class="btn-mini">🧹 Limpar Cache Local</button></div>
+    <div><b>Cantina do Retiro — IBCT 2027</b> · Versão: <b>v4 (2.0 · IDV CRÊ SER)</b> (18/12/2026 · <code>cantina2-retiro-pwa-v4-2026-12-18</code>) · <button type="button" id="btnLimparCache" class="btn-mini">🧹 Limpar Cache Local</button></div>
     <div><b>URL:</b> <a href="https://cantina-retiro.ibct.org.br/" target="_blank" rel="noopener" style="color:var(--ac);font-weight:600">https://cantina-retiro.ibct.org.br/</a></div>
     <div class="eco-links" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:4px;width:100%"><b>🔗 Sistemas IBCT:</b> <a href="https://retiro2027.ibct.org.br/" target="_blank" rel="noopener">Inscrições (retiro2027)</a><span aria-hidden="true">·</span><a href="https://retiro.ibct.org.br/" target="_blank" rel="noopener">Painel Admin (retiro)</a><span aria-hidden="true">·</span><a href="https://cantina-retiro.ibct.org.br/" target="_blank" rel="noopener">Cantina PWA</a><span aria-hidden="true">·</span><a href="https://financeiro-retiro.ibct.org.br/" target="_blank" rel="noopener">Hub Financeiro</a><span aria-hidden="true">·</span><a href="https://kb-nucom-retiro.ibct.org.br/" target="_blank" rel="noopener">Kanban NUCOM</a></div>
   </footer>
@@ -2830,7 +2833,7 @@
               ${(p.itens || []).map(it => `<div>• ${it}</div>`).join("")}
             </div>
             <div class="linha" style="gap:6px;flex-wrap:wrap;margin-top:auto;">
-              ${p.status === "pre_pedido" ? `<button type="button" class="btn-primario btn-mini" onclick="mudarStatusComanda('${p.id}','preparo')">🔥 Confirmar &amp; Preparar</button>` : ""}
+              ${p.status === "pre_pedido" ? `<button type="button" class="btn-primario btn-mini" onclick="mudarStatusComanda('${p.id}','preparo')">🔥 Em Preparo</button><button type="button" class="btn-sucesso btn-mini" onclick="mudarStatusComanda('${p.id}','pronto')">✅ Pronto p/ Retirar</button>` : ""}
               ${p.status === "preparo" ? `<button type="button" class="btn-sucesso btn-mini" onclick="mudarStatusComanda('${p.id}','pronto')">✅ Pronto p/ Retirar</button>` : ""}
               ${p.status === "pronto" ? `<button type="button" class="btn-primario btn-mini" onclick="chamarComandaWhatsApp('${p.id}')">📣 Chamar WhatsApp</button><button type="button" class="btn-sec btn-mini" onclick="mudarStatusComanda('${p.id}','entregue')">🤝 Entregue</button>` : ""}
               ${p.status !== "entregue" ? `<button type="button" class="btn-mini" onclick="mudarStatusComanda('${p.id}','entregue')">Concluir</button>` : ""}
@@ -2964,9 +2967,9 @@
                     </div>
                     ${pr.pausado ? "" : `
                       <div style="display:flex;align-items:center;gap:6px;">
-                        <button type="button" class="btn-sec btn-mini" onclick="c2PubQtd('${pr.id}',-1)">−</button>
-                        <strong style="min-width:20px;text-align:center;">${q}</strong>
-                        <button type="button" class="btn-primario btn-mini" onclick="c2PubQtd('${pr.id}',1)">+</button>
+                        <button type="button" class="btn-sec btn-mini" style="min-width:34px;min-height:34px;font-size:16px !important;" onclick="c2PubQtd('${pr.id}',-1)" aria-label="Remover">−</button>
+                        <strong style="min-width:22px;text-align:center;font-size:15px;">${q}</strong>
+                        <button type="button" class="btn-primario btn-mini" style="min-width:34px;min-height:34px;font-size:16px !important;" onclick="c2PubQtd('${pr.id}',1)" aria-label="Adicionar">+</button>
                       </div>`}
                   </div>`;
               }).join("")}
